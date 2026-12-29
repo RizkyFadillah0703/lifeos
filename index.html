@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LIFEOS</title>
-<meta name="claude:search" content="LIFEOS is a personal daily planner with a schedule, calendar, tasks, habit tracker, study and scholarship checklist and weekly review. Dark minimalist design with a timeline of the day.">
+<meta name="claude:search" content="LIFEOS is a personal daily planner with a schedule, calendar, tasks, habit tracker, study checklist and weekly review. Dark minimalist design with a timeline of the day.">
   <link rel="apple-touch-icon" href="icon.png">
   <script data-goatcounter="https://rizkyfadillah.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -28,8 +28,8 @@ const CATS=['Morning Routine','Study','English Learning','Scholarship Preparatio
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const add=(d,n)=>{const x=new Date(d+'T12:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)},dow=d=>new Date(d+'T12:00Z').getUTCDay(),min=t=>+t.slice(0,2)*60 + +t.slice(3);
 let S={name:'',wake:'05:00',bed:'22:00',tz:'Asia/Jakarta',theme:'dark',rem:'10',water:{},goal:8,status:'Preparing',items:[],
-habits:['Wake up early','Read books','Study English','Learn Romanian','Exercise','Drink enough water','Limit social media','Sleep on time'].map((n,i)=>({id:'h'+i,name:n,days:{},from:''})),
-goals:[['Scholarship','Check official 2027/2028 requirements and deadline'],['Scholarship','Passport and academic documents'],['Scholarship','Motivation letter draft'],['Scholarship','CV'],['English','Vocabulary, grammar, listening, speaking, writing'],['Romanian','Basic phrases and pronunciation'],['Psychology','Read an introduction to social psychology'],['Research','Choose a social psychology research question']].map((g,i)=>({id:'g'+i,g:g[0],t:g[1],due:'',pct:0}))};
+habits:['Wake up early','Read books','Study English','Exercise','Drink enough water','Limit social media','Sleep on time'].map((n,i)=>({id:'h'+i,name:n,days:{},from:''})),
+goals:[]};
 let tab='Today',day,mode='Day',ref=null,canSave=false,fired={},armed='';
 function now(){const p={};new Intl.DateTimeFormat('en-GB',{timeZone:S.tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return{d:`${p.year}-${p.month}-${p.day}`,t:`${p.hour}:${p.minute}`}}
 const on=(x,d)=>!x.task&&d>=x.date&&!x.skip?.[d]&&(x.rep=='daily'||x.rep=='weekly'&&dow(d)==dow(x.date)||x.rep=='weekdays'&&dow(d)%6!=0||d==x.date);
@@ -56,7 +56,7 @@ if(mode=='Month'){h+='<div class="grid">'+['M','T','W','T','F','S','S'].map(x=>`
 Tasks(){const d=now().d,f=this.f||'Today',test={Today:x=>x.date==d,Tomorrow:x=>x.date==add(d,1),'This week':x=>x.date>=d&&x.date<=add(d,6),Overdue:x=>x.date<d,All:()=>true};
 return `<div class="row"><h1 class="g">Tasks</h1>${btn('newtask','Add task','','pri')}</div><div class="row">${[...Object.keys(test),'Completed'].map(x=>btn('filter',x,x,f==x?'pri':'')).join('')}</div>${items(S.items.filter(x=>x.task&&(f=='Completed'?isDone(x):!isDone(x)&&test[f](x))),'','No tasks here.')}`},
 Habits(){const d=now().d,mon=add(d,-((dow(d)+6)%7));return `<div class="row"><h1 class="g">Habits</h1>${btn('newhabit','Add habit','','pri')}</div><div class="dim">Tap a day, Monday to Sunday, to check in. A red outline means missed.</div>`+S.habits.map(h=>{let n=0,all=0;for(let i=0;i<30;i++){const x=add(d,-i);if(h.from&&x>=h.from){all++;if(h.days[x])n++}}return `<div class="card"><div class="row"><b class="g">${esc(h.name)}</b>${btn('habit','Edit',h.id)}</div><div class="dim">Streak ${streak(h)} days. Last 30 days: ${all?Math.min(100,Math.round(n/all*100)):0}%</div><div class="grid">${[0,1,2,3,4,5,6].map(i=>{const x=add(mon,i);return x>d?'<span></span>':btn('check',+x.slice(8),h.id+'|'+x,h.days[x]?'on':h.from&&x>=h.from&&x<d?'miss':'')}).join('')}</div></div>`}).join('')},
-Goals(){return `<div class="row"><h1 class="g">Goals</h1>${btn('newgoal','Add item','','pri')}</div><div class="card">Romanian Government Scholarship 2027/2028<br><span class="dim">Babeș-Bolyai University, Cluj-Napoca. BSc/BA Psychology, social psychology.</span><label>Application status<select id="status">${['Preparing','Submitted','Under review','Accepted','Not selected'].map(x=>`<option ${x==S.status?'selected':''}>${x}</option>`).join('')}</select></label></div>`+[...new Set(S.goals.map(g=>g.g))].map(c=>`<h2>${esc(c)}</h2>`+S.goals.filter(g=>g.g==c).map(g=>`<div class="card row"><div class="g">${esc(g.t)}<div class="dim">${g.pct}% done${g.due?', deadline '+g.due:''}</div><progress max="100" value="${+g.pct}" style="width:100%"></progress></div>${btn('goal','Edit',g.id)}</div>`).join('')).join('')},
+Goals(){return `<div class="row"><h1 class="g">Goals</h1>${btn('newgoal','Add item','','pri')}</div>`+[...new Set(S.goals.map(g=>g.g))].map(c=>`<h2>${esc(c)}</h2>`+S.goals.filter(g=>g.g==c).map(g=>`<div class="card row"><div class="g">${esc(g.t)}<div class="dim">${g.pct}% done${g.due?', deadline '+g.due:''}</div><progress max="100" value="${+g.pct}" style="width:100%"></progress></div>${btn('goal','Edit',g.id)}</div>`).join('')).join('')},
 Review(){const{d,t}=now(),l=list(d),done=l.filter(x=>isDone(x,d)),time=c=>done.filter(x=>c.includes(x.cat)).reduce((a,x)=>a+min(x.e)-min(x.s),0),clash=l.filter((x,i)=>l.slice(0,i).some(y=>y.e>x.s)),todo=S.items.filter(x=>x.task&&!isDone(x)&&x.date<=add(d,1)).sort((a,b)=>'HML'.indexOf(a.pri[0])-'HML'.indexOf(b.pri[0])||a.date.localeCompare(b.date));
 let at=Math.max(min(S.wake),min(t)),gap;for(const x of[...l,{s:S.bed,e:S.bed}]){if(min(x.s)-at>=45){gap=at;break}at=Math.max(at,min(x.e))}const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 return `<h1>Review</h1><div class="card">${l.length} planned, ${done.length} completed, ${l.filter(x=>x.e<t&&!isDone(x,d)).length} missed (${pct(d)}%).<br>Study ${time(CATS.slice(1,4))} min, exercise ${time([CATS[4]])} min.<br>${S.habits.filter(h=>h.days[d]).length} habits done. Bedtime ${S.bed}.</div>
@@ -81,7 +81,7 @@ else if(a=='block')sheet('item',{...blank(false),t:'Focus block',date:now().d,s:
 else if(a=='edit')sheet('item',x)
 else if(a=='newhabit')sheet('habit',{name:''})
 else if(a=='habit')sheet('habit',S.habits.find(h=>h.id==id))
-else if(a=='newgoal')sheet('goal',{g:'Scholarship',t:'',due:'',pct:0})
+else if(a=='newgoal')sheet('goal',{g:'Personal',t:'',due:'',pct:0})
 else if(a=='goal')sheet('goal',S.goals.find(g=>g.id==id))
 else if(a=='done'){x.done=x.done||{};const key=x.task?'t':d;x.done[key]?delete x.done[key]:x.done[key]=1;save()}
 else if(a=='post'){const to=add(d,1);if(x.task||x.rep=='none'){x.date=to;x.done={}}else{(x.skip=x.skip||{})[d]=1;S.items.push({...x,id:uid(),date:to,rep:'none',done:{},skip:{}})}save();toast('Moved to '+to)}
