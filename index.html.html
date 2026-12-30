@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LIFEOS</title>
+<meta name="claude:search" content="LIFEOS is a personal daily planner with a schedule, calendar, tasks, habit tracker, study checklist and weekly review. Dark minimalist design with a timeline of the day.">
+  <link rel="apple-touch-icon" href="icon.png">
+  <script data-goatcounter="https://rizkyfadillah.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--card:#141416;--line:#2b2b30;--fg:#f5f5f7;--dim:#9a9aa2;--bad:#ff8a80;color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+:root[data-theme=light]{--bg:#f4f4f6;--card:#fff;--line:#dcdce1;--fg:#111114;--dim:#62626a;--bad:#b3261e;color-scheme:light}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 'Instrument Sans',system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 16px 110px}h1{font-size:30px;margin:0}h2{font-size:17px;margin:26px 0 8px}
+.big{font-size:56px;font-weight:700;letter-spacing:-2px}.dim{color:var(--dim);font-size:13px}.bad{color:var(--bad)}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:8px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.g{flex:1;min-width:0}
+button,input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px}
+button{cursor:pointer}.pri{background:var(--fg);color:var(--bg);font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 2px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{border:0;padding:8px;font-size:12px;color:var(--dim)}nav button.on{color:var(--fg);font-weight:700}
+.line{position:relative;height:34px;background:var(--card);border-radius:8px;margin:14px 0 4px;overflow:hidden}.line i{position:absolute;top:5px;bottom:5px;background:var(--dim);border-radius:4px}.line b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.grid button{padding:6px 0;font-size:12px}.grid .on{background:var(--fg);color:var(--bg)}.grid .miss{border-color:var(--bad)}
+.bars{display:flex;gap:8px;height:120px;align-items:flex-end;text-align:center}.bars div{flex:1}.bars i{display:block;background:var(--fg);border-radius:4px;min-height:2px}
+#sheet{position:fixed;inset:0;background:#000a;display:none;overflow:auto;padding:40px 14px}#sheet>div{max-width:480px;margin:auto;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:16px}
+label{display:block;margin:8px 0;font-size:13px;color:var(--dim)}label>*{display:block;width:100%;margin-top:3px;color:var(--fg)}
+#toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));background:var(--fg);color:var(--bg);padding:14px;border-radius:14px;display:none;z-index:9}
+</style></head><body><main id="v">Loading your data…</main><nav id="n"></nav><div id="sheet"></div><div id="toast" role="alert"></div>
+<script>
+const CATS=['Morning Routine','Study','English Learning','Scholarship Preparation','Exercise and Fitness','Personal Development','Work','Social Activities','Meals','Rest and Sleep'];
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const add=(d,n)=>{const x=new Date(d+'T12:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)},dow=d=>new Date(d+'T12:00Z').getUTCDay(),min=t=>+t.slice(0,2)*60 + +t.slice(3);
+let S={name:'',wake:'05:00',bed:'22:00',tz:'Asia/Jakarta',theme:'dark',rem:'10',water:{},goal:8,status:'Preparing',items:[],
+habits:['Wake up early','Read books','Study English','Exercise','Drink enough water','Limit social media','Sleep on time'].map((n,i)=>({id:'h'+i,name:n,days:{},from:''})),
+goals:[]};
+let tab='Today',day,mode='Day',ref=null,canSave=false,fired={},armed='';
+function now(){const p={};new Intl.DateTimeFormat('en-GB',{timeZone:S.tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return{d:`${p.year}-${p.month}-${p.day}`,t:`${p.hour}:${p.minute}`}}
+const on=(x,d)=>!x.task&&d>=x.date&&!x.skip?.[d]&&(x.rep=='daily'||x.rep=='weekly'&&dow(d)==dow(x.date)||x.rep=='weekdays'&&dow(d)%6!=0||d==x.date);
+const list=d=>S.items.filter(x=>on(x,d)).sort((a,b)=>a.s.localeCompare(b.s));
+const isDone=(x,d)=>!!x.done?.[x.task?'t':d];
+const pct=d=>{const l=list(d);return l.length?Math.round(l.filter(x=>isDone(x,d)).length/l.length*100):0};
+function save(){const j=JSON.stringify(S);try{localStorage.setItem('lifeos',j)}catch(e){}if(ref&&canSave)ref.set({j}).catch(()=>toast('Cloud save failed. Your change is kept on this device only.'));render()}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',9000)}
+const btn=(a,l,id='',c='')=>`<button class="${c}" data-a="${a}" data-id="${id}">${l}</button>`;
+const item=(x,d)=>`<div class="card row">${btn('done',isDone(x,d)?'✓':'○',x.id+'|'+d,isDone(x,d)?'pri':'')}<div class="g"><b>${esc(x.t)}</b><div class="dim">${x.task?'Due '+x.date+' '+x.s:x.s+'–'+x.e}, ${esc(x.cat)}, ${x.pri}${x.note?'<br>'+esc(x.note):''}</div></div>${btn('post','Tomorrow',x.id+'|'+d)}${btn('edit','Edit',x.id)}</div>`;
+const items=(l,d,e)=>l.map(x=>item(x,d||x.date)).join('')||`<div class="card dim">${e}</div>`;
+function streak(h){let d=now().d,n=0;if(!h.days[d])d=add(d,-1);while(h.days[d]){n++;d=add(d,-1)}return n}
+const V={
+Today(){const{d,t}=now(),l=list(d),nx=l.find(x=>x.s>t&&!isDone(x,d)),w=min(S.wake),span=Math.max(60,min(S.bed)-w),p=m=>Math.min(100,Math.max(0,(m-w)/span*100)),h=+t.slice(0,2),left=nx&&min(nx.s)-min(t);
+return `<div class="dim">${new Date(d+'T12:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}</div><h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${S.name?', '+esc(S.name):''}</h1><div class="big">${t}</div>
+<div class="line">${l.map(x=>`<i style="left:${p(min(x.s))}%;width:${p(min(x.e))-p(min(x.s))}%"></i>`).join('')}<b style="left:${p(min(t))}%"></b></div><div class="row dim"><span class="g">Wake ${S.wake}</span>Sleep ${S.bed}</div>
+<div class="card">${nx?`Next: <b>${esc(nx.t)}</b> in ${left>59?Math.floor(left/60)+' h ':''}${left%60} min`:'No more activities coming up today.'}<div class="dim">${pct(d)}% of today done. ${S.items.filter(x=>x.task&&!isDone(x)).length} tasks pending. ${S.habits.filter(x=>x.days[d]).length}/${S.habits.length} habits. 7-day average ${Math.round([0,1,2,3,4,5,6].reduce((a,i)=>a+pct(add(d,-i)),0)/7)}%.</div></div>
+<div class="row"><h2 class="g">Today’s plan</h2>${btn('new','Add activity','','pri')}</div>${items(l,d,'Your day is empty. Add your first activity.')}
+${sharedCard(d)}
+<div class="card row"><span class="g">Water: ${S.water[d]||0} of ${S.goal} glasses</span>${btn('water','−','-1')}${btn('water','+','1')}</div>`},
+Calendar(){const m=day.slice(0,7),start=mode=='Week'?add(day,-((dow(day)+6)%7)):day;let h=`<h1>Calendar</h1><div class="row">${['Day','Week','Month'].map(x=>btn('mode',x,x,mode==x?'pri':'')).join('')}</div><div class="row" style="margin:8px 0">${btn('move','‹','-1')}<input type="date" id="pick" value="${day}" class="g">${btn('move','›','1')}${btn('new','Add','','pri')}</div>`;
+if(mode=='Day')h+=items(list(day),day,'Nothing planned on this day.');
+if(mode=='Week')for(let i=0;i<7;i++){const d=add(start,i);h+=`<h2>${new Date(d+'T12:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}</h2>${items(list(d),d,'Free')}`}
+if(mode=='Month'){h+='<div class="grid">'+['M','T','W','T','F','S','S'].map(x=>`<span class="dim">${x}</span>`).join('')+'<span></span>'.repeat((dow(m+'-01')+6)%7);for(let d=m+'-01';d.startsWith(m);d=add(d,1))h+=btn('open',+d.slice(8)+(list(d).length?' •':''),d,d==now().d?'on':'');h+='</div>'}return h},
+Tasks(){const d=now().d,f=this.f||'Today',test={Today:x=>x.date==d,Tomorrow:x=>x.date==add(d,1),'This week':x=>x.date>=d&&x.date<=add(d,6),Overdue:x=>x.date<d,All:()=>true};
+return `<div class="row"><h1 class="g">Tasks</h1>${btn('newtask','Add task','','pri')}</div><div class="row">${[...Object.keys(test),'Completed'].map(x=>btn('filter',x,x,f==x?'pri':'')).join('')}</div>${items(S.items.filter(x=>x.task&&(f=='Completed'?isDone(x):!isDone(x)&&test[f](x))),'','No tasks here.')}`},
+Habits(){const d=now().d,mon=add(d,-((dow(d)+6)%7));return `<div class="row"><h1 class="g">Habits</h1>${btn('newhabit','Add habit','','pri')}</div><div class="dim">Tap a day, Monday to Sunday, to check in. A red outline means missed.</div>`+S.habits.map(h=>{let n=0,all=0;for(let i=0;i<30;i++){const x=add(d,-i);if(h.from&&x>=h.from){all++;if(h.days[x])n++}}return `<div class="card"><div class="row"><b class="g">${esc(h.name)}</b>${btn('habit','Edit',h.id)}</div><div class="dim">Streak ${streak(h)} days. Last 30 days: ${all?Math.min(100,Math.round(n/all*100)):0}%</div><div class="grid">${[0,1,2,3,4,5,6].map(i=>{const x=add(mon,i);return x>d?'<span></span>':btn('check',+x.slice(8),h.id+'|'+x,h.days[x]?'on':h.from&&x>=h.from&&x<d?'miss':'')}).join('')}</div></div>`}).join('')},
+Goals(){return `<div class="row"><h1 class="g">Goals</h1>${btn('newgoal','Add item','','pri')}</div>`+[...new Set(S.goals.map(g=>g.g))].map(c=>`<h2>${esc(c)}</h2>`+S.goals.filter(g=>g.g==c).map(g=>`<div class="card row"><div class="g">${esc(g.t)}<div class="dim">${g.pct}% done${g.due?', deadline '+g.due:''}</div><progress max="100" value="${+g.pct}" style="width:100%"></progress></div>${btn('goal','Edit',g.id)}</div>`).join('')).join('')},
+Review(){const{d,t}=now(),l=list(d),done=l.filter(x=>isDone(x,d)),time=c=>done.filter(x=>c.includes(x.cat)).reduce((a,x)=>a+min(x.e)-min(x.s),0),clash=l.filter((x,i)=>l.slice(0,i).some(y=>y.e>x.s)),todo=S.items.filter(x=>x.task&&!isDone(x)&&x.date<=add(d,1)).sort((a,b)=>'HML'.indexOf(a.pri[0])-'HML'.indexOf(b.pri[0])||a.date.localeCompare(b.date));
+let at=Math.max(min(S.wake),min(t)),gap;for(const x of[...l,{s:S.bed,e:S.bed}]){if(min(x.s)-at>=45){gap=at;break}at=Math.max(at,min(x.e))}const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+return `<h1>Review</h1><div class="card">${l.length} planned, ${done.length} completed, ${l.filter(x=>x.e<t&&!isDone(x,d)).length} missed (${pct(d)}%).<br>Study ${time(CATS.slice(1,4))} min, exercise ${time([CATS[4]])} min.<br>${S.habits.filter(h=>h.days[d]).length} habits done. Bedtime ${S.bed}.</div>
+${[7,30].map(n=>`<h2>Last ${n} days</h2><div class="card bars" style="gap:${n>7?2:8}px">${Array.from({length:n},(_,i)=>{const x=add(d,i-n+1);return `<div title="${x}: ${pct(x)}%"><i style="height:${pct(x)*.8}px"></i>${n==7?`<span class="dim">${+x.slice(8)}</span>`:''}</div>`}).join('')}</div>`).join('')}
+<h2>Smart planner</h2><div class="dim">Simple built-in rules, not AI.</div><div class="card">${clash.length?`<span class="bad">Time clash: ${clash.map(x=>esc(x.t)).join(', ')}. Edit the time.</span>`:'No time clashes today.'}<br>${todo[0]?'Do first: <b>'+esc(todo[0].t)+'</b>':'No urgent tasks.'}<br>${gap!=null&&gap<1395?`Free slot at ${hm(gap)}. ${btn('block','Add 45 min focus block',hm(gap)+'|'+hm(gap+45))}`:'No free 45 minute slot left today.'}<br>${pct(d)<50?'Tip: plan fewer things and finish the important ones first.':'Tip: keep tomorrow’s first task ready tonight.'}</div>`},
+Settings(){const f=(k,l,ty)=>`<label>${l}<input data-set="${k}" type="${ty}" value="${esc(S[k])}"></label>`;return `<h1>Settings</h1><div class="card">${f('name','Your name','text')}${f('wake','Wake-up time','time')}${f('bed','Bedtime','time')}${f('goal','Daily water goal (glasses)','number')}${f('rem','Default reminder (minutes before)','number')}${f('tz','Time zone','text')}<label>Theme<select data-set="theme">${['dark','light'].map(x=>`<option ${x==S.theme?'selected':''}>${x}</option>`).join('')}</select></label></div>
+<div class="card row">${btn('perm','Turn on notifications')}${btn('sound','Tes suara')}${btn('ics','Export to iPhone Calendar')}${btn('export','Back up data')}${btn('share','Bagikan jadwal ke teman')}<label>Restore a backup<input type="file" id="imp" accept=".json"></label></div><div class="dim">Alerts inside LIFEOS only work while it is open. For alerts when it is closed, use Export to iPhone Calendar.</div>`}};
+function render(){document.documentElement.dataset.theme=S.theme;$('#v').innerHTML=V[tab]();$('#n').innerHTML=Object.keys(V).map(k=>btn('tab',k,k,k==tab?'on':'')).join('')}
+let edit;
+function sheet(kind,o){edit={kind,o};const inp=(k,l,ty='text')=>`<label>${l}<input id="f_${k}" type="${ty}" value="${esc(o[k])}"></label>`,sel=(k,l,op)=>`<label>${l}<select id="f_${k}">${op.map(x=>`<option ${x==o[k]?'selected':''}>${x}</option>`).join('')}</select></label>`;
+let h=kind=='item'?inp('t','Title')+sel('cat','Category',CATS)+inp('date',o.task?'Deadline date':'Start date','date')+inp('s',o.task?'Deadline time':'Start time','time')+(o.task?'':inp('e','End time','time')+sel('rep','Repeat',['none','daily','weekdays','weekly']))+sel('pri','Priority',['High','Medium','Low'])+inp('rem','Remind me (minutes before, 0 = at the time)','number')+inp('note','Notes'):kind=='habit'?inp('name','Habit name'):inp('g','Group')+inp('t','What to do')+inp('due','Deadline','date')+inp('pct','Progress %','number');
+$('#sheet').innerHTML=`<div>${h}<div class="row">${btn('ok','Save','','pri')}${btn('close','Cancel')}${o.id?btn('del',o.rep&&o.rep!='none'?'Delete all repeats':'Delete'):''}</div></div>`;$('#sheet').style.display='block'}
+const close=()=>$('#sheet').style.display='none',arr=k=>k=='item'?S.items:k=='habit'?S.habits:S.goals;
+const blank=task=>({task,t:'',cat:CATS[1],date:tab=='Calendar'?day:now().d,s:'08:00',e:'09:00',rep:'none',pri:'Medium',rem:S.rem,note:''});
+let shared=null;
+const shareData=()=>JSON.stringify({name:S.name,items:S.items.filter(x=>!x.task).map(({id,t,s,e,date,rep,skip})=>({id,t,s,e,date,rep,skip}))});
+function sharedCard(d){if(!shared)return'';const l=shared.items.filter(x=>on(x,d)).sort((a,b)=>a.s.localeCompare(b.s));return `<h2>Jadwal ${esc(shared.name||'pemilik')} hari ini</h2><div class="card">${l.map(x=>`<div>${esc(x.s)}–${esc(x.e)} <b>${esc(x.t)}</b></div>`).join('')||'<span class="dim">Tidak ada jadwal.</span>'}</div>`}
+async function loadShared(){try{const r=await fetch('jadwal.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(Array.isArray(j.items)){shared=j;render()}}catch(e){}}
+async function file(name,data){if(navigator.canShare){const f=new File([data],name,{type:name.endsWith('.ics')?'text/calendar':'text/plain'});if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}}const dl=await window.claude?.use('downloads');if(!dl){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.ics')?'text/calendar':'application/json'}));l.download=name;l.click();return}try{await dl.save({filename:name,data})}catch(e){toast('File was not saved.')}}
+function ics(){const f=(d,t)=>d.replace(/-/g,'')+'T'+t.replace(':','')+'00',x=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\n/g,' ');return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:LIFEOS',...S.items.filter(i=>!(i.task&&isDone(i))).flatMap(i=>['BEGIN:VEVENT','UID:'+i.id+'@lifeos','DTSTAMP:'+f(now().d,now().t),'DTSTART:'+f(i.date,i.s),'DTEND:'+f(i.date,i.task?i.s:i.e),'SUMMARY:'+x(i.t),...(!i.task&&i.rep!='none'?['RRULE:FREQ='+(i.rep=='daily'?'DAILY':i.rep=='weekly'?'WEEKLY':'WEEKLY;BYDAY=MO,TU,WE,TH,FR')]:[]),...Object.keys(i.skip||{}).map(d=>'EXDATE:'+f(d,i.s)),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+x(i.t),'TRIGGER:-PT'+(+i.rem||0)+'M','END:VALARM','END:VEVENT']),'END:VCALENDAR'].join('\r\n')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,[k,d]=id.split('|'),x=S.items.find(i=>i.id==k);
+if(a=='tab'){tab=id;render();scrollTo(0,0)}else if(a=='mode'){mode=id;render()}else if(a=='open'){day=id;mode='Day';render()}
+else if(a=='move'){if(mode=='Month'){const n=new Date(day.slice(0,7)+'-01T12:00Z');n.setUTCMonth(n.getUTCMonth()+ +id);day=n.toISOString().slice(0,10)}else day=add(day,id*(mode=='Week'?7:1));render()}
+else if(a=='filter'){V.f=id;render()}else if(a=='new'||a=='newtask')sheet('item',blank(a=='newtask'))
+else if(a=='block')sheet('item',{...blank(false),t:'Focus block',date:now().d,s:k,e:d})
+else if(a=='edit')sheet('item',x)
+else if(a=='newhabit')sheet('habit',{name:''})
+else if(a=='habit')sheet('habit',S.habits.find(h=>h.id==id))
+else if(a=='newgoal')sheet('goal',{g:'Personal',t:'',due:'',pct:0})
+else if(a=='goal')sheet('goal',S.goals.find(g=>g.id==id))
+else if(a=='done'){x.done=x.done||{};const key=x.task?'t':d;x.done[key]?delete x.done[key]:x.done[key]=1;save()}
+else if(a=='post'){const to=add(d,1);if(x.task||x.rep=='none'){x.date=to;x.done={}}else{(x.skip=x.skip||{})[d]=1;S.items.push({...x,id:uid(),date:to,rep:'none',done:{},skip:{}})}save();toast('Moved to '+to)}
+else if(a=='check'){const h=S.habits.find(h=>h.id==k);h.days[d]?delete h.days[d]:h.days[d]=1;if(!h.from||d<h.from)h.from=d;save()}
+else if(a=='water'){const t=now().d;S.water[t]=Math.max(0,(S.water[t]||0)+ +id);save()}
+else if(a=='close')close()
+else if(a=='del'){if(armed!=edit.o.id){armed=edit.o.id;b.textContent='Tap again to delete';return}const l=arr(edit.kind);l.splice(l.indexOf(edit.o),1);close();save()}
+else if(a=='ok'){const o={...edit.o};document.querySelectorAll('[id^=f_]').forEach(i=>o[i.id.slice(2)]=i.value.trim());
+if(!(edit.kind=='habit'?o.name:o.t))return toast('Please type a title.');if(edit.kind=='item'&&(!o.date||!o.s))return toast('Please choose a date and time.');if(edit.kind=='item'&&!o.task&&!(o.e>o.s))return toast('End time must be after start time. Split overnight activities in two.');
+if(edit.kind=='goal')o.pct=Math.min(100,Math.max(0,+o.pct||0));
+if(o.id)Object.assign(edit.o,o);else arr(edit.kind).push({...o,id:uid(),...(edit.kind=='habit'?{days:{},from:now().d}:{})});close();save()}
+else if(a=='perm'){if(!window.Notification)toast('This device does not support notifications here.');else Notification.requestPermission().then(p=>toast(p=='granted'?'Notifications allowed.':'Notifications are blocked here. Use the Calendar export instead.')).catch(()=>toast('Not available here. Use the Calendar export.'))}
+else if(a=='export')file('lifeos-backup.json',JSON.stringify(S))
+else if(a=='sound'){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)()}catch(e){}beep()}
+else if(a=='share')file('jadwal.json',shareData())
+else if(a=='ics')file('lifeos.ics',ics())});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id=='pick'&&t.value){day=t.value;render()}else if(t.id=='status'){S.status=t.value;save()}
+else if(t.dataset.set){const k=t.dataset.set;if(k=='tz')try{new Intl.DateTimeFormat('en',{timeZone:t.value})}catch(x){return toast('Unknown time zone. Example: Asia/Jakarta')}if(t.value||k=='name'){S[k]=t.value;save()}}
+else if(t.id=='imp'){try{const o=JSON.parse(await t.files[0].text());if(!Array.isArray(o.items)||!Array.isArray(o.habits)||!Array.isArray(o.goals))throw 0;Object.assign(S,o);save();toast('Backup restored.')}catch(x){toast('That file is not a LIFEOS backup.')}}});
+let ac;
+function beep(){try{if(!ac)return;ac.resume();[0,.25,.5].forEach((w,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+w;o.frequency.value=[660,880,1100][i];g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.23)})}catch(e){}}
+document.addEventListener('pointerup',()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}});
+function tick(){const{d,t}=now();for(const x of S.items){if(x.task?isDone(x)||x.date!=d:!on(x,d)||isDone(x,d))continue;const left=min(x.s)-min(t),k=x.id+d+x.s;if(left<=+x.rem&&left>=0&&!fired[k]){fired[k]=1;const m=x.t+(left?' in '+left+' min':' now');toast(m);beep();try{new Notification('LIFEOS',{body:m})}catch(e){}}}}
+(async()=>{try{const j=localStorage.getItem('lifeos');if(j)Object.assign(S,JSON.parse(j))}catch(e){}
+day=now().d;S.habits.forEach(h=>h.from=h.from||day);
+try{const[db,user]=await Promise.race([Promise.all([window.claude.use('db'),window.claude.use('user')]),new Promise((_,n)=>setTimeout(n,8000))]);ref=db.doc('data/users/'+await user.id()+'/state');const s=await ref.get();if(s.exists)Object.assign(S,JSON.parse(s.data().j));canSave=true}catch(e){if(window.claude)toast('Cloud storage unavailable. Saving on this device only.')}
+render();tick();loadShared();let last=now().t;setInterval(()=>{tick();const t=now().t;if(t!=last&&tab=='Today'&&$('#sheet').style.display!='block'){last=t;render()}},15000)})();
+</script></body></html>
